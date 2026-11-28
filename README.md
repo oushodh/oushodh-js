@@ -163,7 +163,7 @@ Match on the class or on `code`, never on `message`: the message is for people a
 | --------------------- | ------ | ---------------------------------- |
 | `BadRequestError`     | 400    | `bad_request`                      |
 | `AuthenticationError` | 401    | `unauthorized`                     |
-| `PlanError`           | 403    | `plan_expired` or `plan_limit`     |
+| `PlanError`           | 403    | `plan_expired`                     |
 | `NotFoundError`       | 404    | `not_found`                        |
 | `RateLimitError`      | 429    | `rate_limited` or `quota_exceeded` |
 | `ServerError`         | 5xx    | `internal`                         |
@@ -181,8 +181,8 @@ try {
 } catch (error) {
   if (error instanceof NotFoundError) {
     // No medicine has that ID.
-  } else if (error instanceof PlanError && error.code === "plan_limit") {
-    // The medicine is beyond the medicines your plan reads.
+  } else if (error instanceof PlanError && error.code === "plan_expired") {
+    // The account has no active plan.
   } else {
     throw error;
   }
@@ -205,14 +205,16 @@ requests your account may make in a month. See [Rate limits](https://oushodh.dev
 
 Every route is a `GET`, so a retry is always safe. Set `maxRetries: 0` to turn retries off.
 
-## Plan limits
+## Plans
 
-Developer reads the first 5,000 medicines and Team the first 20,000, in the order of their permanent number. Agency
-and Custom read all of them.
+Every plan reads every medicine: lists, search, lookups by ID, images and `updated_since` sync. Plans differ in
+requests a month, requests a minute per key, the number of API keys, and how many production apps the licence allows
+(Developer 1, Team up to 5, Agency unlimited, Custom as agreed in writing). The production-app limit is a licence
+term: the API does not enforce it.
 
-Lists and search leave out the medicines beyond your plan's number. A lookup by ID of such a medicine answers
-`403 plan_limit`: the client throws a `PlanError` with `code` `plan_limit`. An account with no active plan gets
-`403 plan_expired` on every call.
+An account with no active plan gets `403 plan_expired` on every call: the client throws a `PlanError` with `code`
+`plan_expired`. The API no longer sends `403 plan_limit`. The `"plan_limit"` member of `ErrorCode` is deprecated and
+stays for one release so code that names it still compiles.
 
 ## Configuration
 

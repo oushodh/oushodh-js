@@ -2,6 +2,7 @@ export type ErrorCode =
   | "bad_request"
   | "unauthorized"
   | "plan_expired"
+  /** @deprecated The API no longer sends `plan_limit`: every plan reads the full catalogue. */
   | "plan_limit"
   | "not_found"
   | "rate_limited"
