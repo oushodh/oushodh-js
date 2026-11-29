@@ -24,7 +24,6 @@ export interface Medicine {
   strength: string | null;
   generic_name: string | null;
   manufacturer: string | null;
-  source_url: string | null;
   last_updated: string;
   dgda_listed: boolean;
   medicine_type: MedicineType | null;
