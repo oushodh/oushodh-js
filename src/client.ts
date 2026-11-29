@@ -2,7 +2,7 @@ import { OushodhError } from "./errors/index.js";
 import { type FetchLike, Transport } from "./http/transport.js";
 import type { Medicine, MedicineDetail, Meta, Page, SearchResult } from "./models/index.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 export type { FetchLike };
 
