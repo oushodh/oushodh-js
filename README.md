@@ -31,8 +31,11 @@ The same code is also on npm as `oushodh`. If you install that name, import from
 
 ## Quickstart
 
-Make a key on the Keys page of the member portal. A key starts with `oush_` and is shown once. Keep it on your
-server: never put it in a web page, a mobile app or a public repository.
+Sign up at [app.oushodh.dev/sign-up](https://app.oushodh.dev/sign-up) with your email or Google. A new account starts
+free: one key on a test app, 1,000 requests a month and 10 a minute. On the API keys page, add a test app, then make a
+key for it. A key starts with `oush_` and is shown once. Keep it on your server: never put it in a web page, a mobile
+app or a public repository. A production app needs a plan; plans start at $5 a month
+([pricing](https://oushodh.dev/pricing)).
 
 ```sh
 export OUSHODH_API_KEY=oush_...
@@ -194,6 +197,9 @@ try {
 Your plan sets how many requests each key may make in a minute (60 a minute on Developer). It also sets how many
 requests your account may make in a month. See [Rate limits](https://oushodh.dev/docs/rate-limits).
 
+An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 1,000 a month for the
+whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 requests a month.
+
 - Over the minute's limit, the API answers `429 rate_limited`. The `Retry-After` header says how many seconds to wait.
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitError` with
   the seconds in `retryAfter`.
@@ -211,8 +217,8 @@ Developer reads the first 5,000 medicines and Team the first 20,000, in the orde
 and Custom read all of them.
 
 Lists and search leave out the medicines beyond your plan's number. A lookup by ID of such a medicine answers
-`403 plan_limit`: the client throws a `PlanError` with `code` `plan_limit`. An account with no active plan gets
-`403 plan_expired` on every call.
+`403 plan_limit`: the client throws a `PlanError` with `code` `plan_limit`. A `403 plan_expired` means the account's
+plan has ended, or a production app's key has no plan: the free tier runs test apps only.
 
 ## Configuration
 
