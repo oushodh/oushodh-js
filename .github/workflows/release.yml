@@ -3,10 +3,19 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Publishes a tag again, such as one whose alias failed: a name already on npm is skipped.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, such as v0.2.0"
+        required: true
 
 permissions:
   contents: read
   id-token: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   publish:
@@ -14,6 +23,8 @@ jobs:
     environment: npm
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -25,8 +36,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - name: Check the tag matches package.json
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+        run: test "v$(node -p 'require("./package.json").version')" = "$TAG"
       - run: npm install -g npm@latest
-      - run: npm publish --access public
+      - name: Publish @oushodh/sdk
+        run: npm view "@oushodh/sdk@${TAG#v}" version >/dev/null 2>&1 && echo "already on npm" || npm publish --access public
       # The same build again under the short alias name.
-      - run: npm pkg set name=oushodh && npm publish --access public
+      - name: Publish the alias oushodh
+        run: npm pkg set name=oushodh && { npm view "oushodh@${TAG#v}" version >/dev/null 2>&1 && echo "already on npm" || npm publish --access public; }
