@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2 Dec, 2026)
+
+- `Medicine.manufacturer_id`: the ID of the manufacturer, or `null`.
+- `listMedicines()` and `medicines()` take `generic`, `form` and `manufacturer` filters.
+- `lookupMedicines(refs)` reads 1 to 100 medicines in one `POST /v1/medicines/lookup`, with one `LookupItem` for each ref, in order. A ref that names no medicine comes back as `medicine: null` and an `error`, not a thrown error. Each ref counts as one request.
+- `listManufacturers()`, `manufacturers()` (pages to the end with `for await`) and `getManufacturer(id)`, with the types `Manufacturer`, `ManufacturerName`, `ManufacturerAbout` and `ManufacturerPage`.
+- Removed `"plan_limit"` from `ErrorCode`. The API no longer sends it.
+
 ## 0.2.0 (29 Nov, 2026)
 
 - Removed `Medicine.source_url`. The API no longer sends `source_url`, the page a record was read from.

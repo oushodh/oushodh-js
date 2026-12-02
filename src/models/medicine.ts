@@ -24,9 +24,28 @@ export interface Medicine {
   strength: string | null;
   generic_name: string | null;
   manufacturer: string | null;
+  manufacturer_id: number | null;
   last_updated: string;
   dgda_listed: boolean;
   medicine_type: MedicineType | null;
+}
+
+export interface LookupItem {
+  /** The ref as sent. */
+  ref: string;
+  /** The medicine, or `null` when the ref names none. */
+  medicine: Medicine | null;
+  /** Only when `medicine` is `null`: why. */
+  error?: {
+    /** `not_found`: no medicine has this ID. `ambiguous`: a display ID in more than one profile; send the UUID. */
+    code: "not_found" | "ambiguous";
+    message: string;
+  };
+}
+
+export interface LookupResult {
+  /** One item for each ref, in the order sent. */
+  items: LookupItem[];
 }
 
 export interface MedicineDetail extends Medicine {

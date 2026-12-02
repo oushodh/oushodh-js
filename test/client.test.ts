@@ -20,6 +20,8 @@ const KEY = "oush_test_123";
 interface Call {
   url: URL;
   headers: Record<string, string>;
+  method: string | undefined;
+  body: string | undefined;
 }
 
 type Reply = Response | (() => Response | Promise<Response>);
@@ -27,7 +29,12 @@ type Reply = Response | (() => Response | Promise<Response>);
 function mock(...replies: Reply[]) {
   const calls: Call[] = [];
   const fetch: FetchLike = async (input, init) => {
-    calls.push({ url: new URL(input), headers: { ...(init.headers as Record<string, string>) } });
+    calls.push({
+      url: new URL(input),
+      headers: { ...(init.headers as Record<string, string>) },
+      method: init.method,
+      body: init.body as string | undefined,
+    });
 
     const reply = replies.shift();
 
@@ -147,6 +154,115 @@ describe("routes", () => {
   });
 });
 
+describe("1.1.0 routes", () => {
+  it("parses manufacturer_id", async () => {
+    const { fetch } = mock(json({ ...medicine("MED-1"), manufacturer_id: 7, monograph: null }));
+
+    expect((await client(fetch).getMedicine("MED-1")).manufacturer_id).toBe(7);
+  });
+
+  it("listMedicines sends generic, form and manufacturer only when set", async () => {
+    const { calls, fetch } = mock(json({ items: [], next: null, total: 0 }), json({ items: [], next: null, total: 0 }));
+
+    await client(fetch).listMedicines({ generic: "Paracetamol", form: "Tablet", manufacturer: 42 });
+    await client(fetch).listMedicines({ q: "napa" });
+
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      generic: "Paracetamol",
+      form: "Tablet",
+      manufacturer: "42",
+    });
+    expect([...(calls[1]?.url.searchParams.keys() ?? [])]).toEqual(["q"]);
+  });
+
+  it("lookupMedicines posts the refs as JSON and parses found and not_found items", async () => {
+    const reply = {
+      items: [
+        { ref: "MED-1", medicine: medicine("MED-1") },
+        { ref: "MED-9", medicine: null, error: { code: "not_found", message: "No medicine has this ID." } },
+      ],
+    };
+    const { calls, fetch } = mock(json(reply));
+    const result = await client(fetch).lookupMedicines(["MED-1", "MED-9"]);
+
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.href).toBe("http://mock.test/v1/medicines/lookup");
+    expect(calls[0]?.headers["Content-Type"]).toBe("application/json");
+    expect(calls[0]?.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(calls[0]?.body ?? "")).toEqual({ refs: ["MED-1", "MED-9"] });
+    expect(result.items[0]?.medicine?.id).toBe("MED-1");
+    expect(result.items[1]?.medicine).toBeNull();
+    expect(result.items[1]?.error?.code).toBe("not_found");
+  });
+
+  it("lookupMedicines retries a 5xx like a GET", async () => {
+    const { calls, fetch } = mock(apiError(500, "internal"), json({ items: [] }));
+
+    vi.useFakeTimers();
+
+    const pending = client(fetch).lookupMedicines(["MED-1"]);
+
+    await vi.runAllTimersAsync();
+
+    expect(await pending).toEqual({ items: [] });
+    expect(calls.map((call) => call.method)).toEqual(["POST", "POST"]);
+  });
+
+  const manufacturer = {
+    id: 42,
+    name: "Square Pharmaceuticals PLC.",
+    names: [{ name: "Square Pharma", role: "name" }],
+    dgda_listed: true,
+    address: null,
+    licence: null,
+    licence_bio: null,
+    licence_non_bio: null,
+    licence_valid_until: null,
+    dgda_status: null,
+    medicine_type: "allopathic",
+    website: null,
+    about: { paragraphs: ["A maker."], reviewed: false },
+    medicines: 3,
+    updated_at: "2026-11-08T09:30:00Z",
+  };
+
+  it("listManufacturers sends its parameters and parses the page", async () => {
+    const { calls, fetch } = mock(json({ items: [manufacturer], next: null, total: 1 }));
+    const page = await client(fetch).listManufacturers({ limit: 2, cursor: "c", updatedSince: "2026-11-08T09:30:00Z" });
+
+    expect(calls[0]?.url.pathname).toBe("/v1/manufacturers");
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      limit: "2",
+      cursor: "c",
+      updated_since: "2026-11-08T09:30:00Z",
+    });
+    expect(page.items[0]?.about?.reviewed).toBe(false);
+    expect(page.items[0]?.names[0]?.role).toBe("name");
+  });
+
+  it("manufacturers follows next to the end", async () => {
+    const { fetch } = mock(
+      json({ items: [manufacturer], next: "c2", total: 2 }),
+      json({ items: [{ ...manufacturer, id: 43 }], next: null, total: 2 }),
+    );
+    const ids: number[] = [];
+
+    for await (const item of client(fetch).manufacturers()) {
+      ids.push(item.id);
+    }
+
+    expect(ids).toEqual([42, 43]);
+  });
+
+  it("getManufacturer parses a body and throws NotFoundError on 404", async () => {
+    const { calls, fetch } = mock(json(manufacturer), apiError(404, "not_found"));
+
+    expect((await client(fetch, 0).getManufacturer(42)).name).toBe("Square Pharmaceuticals PLC.");
+    expect(calls[0]?.url.pathname).toBe("/v1/manufacturers/42");
+    await expect(client(fetch, 0).getManufacturer(1)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
 describe("paging", () => {
   it("follows next to the end", async () => {
     const { calls, fetch } = mock(
@@ -172,7 +288,6 @@ describe("errors", () => {
     [400, "bad_request", BadRequestError],
     [401, "unauthorized", AuthenticationError],
     [403, "plan_expired", PlanError],
-    [403, "plan_limit", PlanError],
     [404, "not_found", NotFoundError],
     [429, "quota_exceeded", RateLimitError],
     [500, "internal", ServerError],

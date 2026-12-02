@@ -60,15 +60,19 @@ console.log(medicine.product_name, medicine.prices.unit?.amount, "BDT a unit");
 `new Oushodh({ apiKey: "oush_..." })` takes the key directly. With no key and no `OUSHODH_API_KEY`, the constructor
 throws an `OushodhError`.
 
-| Method                                              | Route                          | Returns                          |
-| --------------------------------------------------- | ------------------------------ | -------------------------------- |
-| `meta()`                                            | `GET /v1/meta`                 | `Promise<Meta>`                  |
-| `listMedicines({ limit, cursor, updatedSince, q })` | `GET /v1/medicines`            | `Promise<Page>`                  |
-| `medicines({ limit, cursor, updatedSince, q })`     | `GET /v1/medicines`, each page | `AsyncGenerator<Medicine>`       |
-| `search(q, { limit })`                              | `GET /v1/medicines/search`     | `Promise<SearchResult>`          |
-| `getMedicine(ref)`                                  | `GET /v1/medicines/{ref}`      | `Promise<MedicineDetail>`        |
-| `imageUrl(file)`                                    | none                           | the picture's address            |
-| `getImage(file)`                                    | `GET /v1/images/{file}`        | `Promise<Uint8Array>`, the bytes |
+| Method                                                                           | Route                              | Returns                          |
+| -------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| `meta()`                                                                         | `GET /v1/meta`                     | `Promise<Meta>`                  |
+| `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer })` | `GET /v1/medicines`                | `Promise<Page>`                  |
+| `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
+| `search(q, { limit })`                                                           | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
+| `getMedicine(ref)`                                                               | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
+| `lookupMedicines(refs)`                                                          | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
+| `listManufacturers({ limit, cursor, updatedSince })`                             | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
+| `manufacturers({ limit, cursor, updatedSince })`                                 | `GET /v1/manufacturers`, each page | `AsyncGenerator<Manufacturer>`   |
+| `getManufacturer(id)`                                                            | `GET /v1/manufacturers/{id}`       | `Promise<Manufacturer>`          |
+| `imageUrl(file)`                                                                 | none                               | the picture's address            |
+| `getImage(file)`                                                                 | `GET /v1/images/{file}`            | `Promise<Uint8Array>`, the bytes |
 
 `meta()` names your account and counts the medicines your plan reads. Call it to check that a key works.
 
@@ -108,6 +112,66 @@ for await (const medicine of oushodh.medicines({ limit: 500 })) {
 ```
 
 Search has no cursor. To page through every match, use `medicines({ q })`.
+
+## Filters
+
+`listMedicines()` and `medicines()` take three filters besides `q`. They are sent only when set, and they combine.
+
+- `generic`: only medicines with this generic name, such as `"Paracetamol"`.
+- `form`: only medicines in this dosage form, such as `"Tablet"`.
+- `manufacturer`: only medicines of this manufacturer, by manufacturer ID (a number).
+
+```ts
+for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "Tablet" })) {
+  console.log(medicine.id, medicine.product_name, medicine.manufacturer_id);
+}
+```
+
+`manufacturer_id` on a medicine is the ID to pass to `getManufacturer()`, or `null` when the medicine has no
+manufacturer on record.
+
+## Looking up many medicines
+
+`lookupMedicines(refs)` reads 1 to 100 medicines in one call. A ref is an ID in any profile, an old ID or a UUID, as in
+`getMedicine()`. The answer has one item for each ref, in the order you sent them.
+
+```ts
+const { items } = await oushodh.lookupMedicines(["MED-012933", "MED-999999"]);
+
+for (const item of items) {
+  if (item.medicine !== null) {
+    console.log(item.ref, item.medicine.product_name);
+  } else {
+    console.log(item.ref, item.error?.code); // "not_found" or "ambiguous"
+  }
+}
+```
+
+A ref that names no medicine is not an error: its item has `medicine: null` and an `error` with a `code` and a
+`message`. `ambiguous` means a display ID is in more than one profile: send the UUID. A request the API rejects, such
+as an empty list or more than 100 refs, throws a `BadRequestError`. Each ref counts as one request against your
+limits. The call is a read, so it is retried like a `GET`.
+
+## Manufacturers
+
+`listManufacturers()` returns one page of manufacturers that have at least one medicine, in ID order, with `items`,
+`next` and `total`, and pages like `listMedicines()`. `manufacturers()` follows `next` to the end. Both take `limit`
+(1 to 500), `cursor` and `updatedSince`.
+
+```ts
+for await (const manufacturer of oushodh.manufacturers({ limit: 500 })) {
+  console.log(manufacturer.id, manufacturer.name, manufacturer.medicines);
+}
+
+const manufacturer = await oushodh.getManufacturer(42);
+
+console.log(manufacturer.name, manufacturer.names, manufacturer.about?.paragraphs);
+```
+
+`name` is the DGDA register's spelling. `names` lists divisions (`role: "division"`) and other spellings
+(`role: "name"`). `about` is a short profile, or `null`; while `about.reviewed` is `false`, no person has checked it.
+The licence and address fields come from the DGDA list, and any value no source gives is `null`.
+`getManufacturer()` throws a `NotFoundError` when no manufacturer has the ID.
 
 ## Keeping a copy in sync
 
@@ -209,7 +273,7 @@ whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 r
   wait is about twice the last, with a random part, and at most 8 seconds.
 - The client never retries a `400`, `401`, `403` or `404`: the same request gets the same answer.
 
-Every route is a `GET`, so a retry is always safe. Set `maxRetries: 0` to turn retries off.
+Every route only reads, so a retry is always safe, including `lookupMedicines()`, which is a `POST`. Set `maxRetries: 0` to turn retries off.
 
 ## Plans
 
@@ -219,8 +283,8 @@ requests a month, requests a minute per key, the number of API keys, and how man
 term: the API does not enforce it.
 
 A `403 plan_expired` means the account's plan has ended, or a production app's key has no plan: the free tier runs test
-apps only. The client throws a `PlanError` with `code` `plan_expired`. The API no longer sends `403 plan_limit`. The
-`"plan_limit"` member of `ErrorCode` is deprecated and stays for one release so code that names it still compiles.
+apps only. The client throws a `PlanError` with `code` `plan_expired`. The API no longer sends `403 plan_limit`, and
+`ErrorCode` no longer has a `"plan_limit"` member.
 
 ## Configuration
 
