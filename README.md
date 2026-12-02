@@ -123,12 +123,12 @@ Search has no cursor. To page through every match, use `medicines({ q })`.
 
 ```ts
 for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "Tablet" })) {
-  console.log(medicine.id, medicine.product_name, medicine.manufacturer_id);
+  console.log(medicine.id, medicine.product_name, medicine.manufacturer?.name);
 }
 ```
 
-`manufacturer_id` on a medicine is the ID to pass to `getManufacturer()`, or `null` when the medicine has no
-manufacturer on record.
+`manufacturer` on a medicine is the full manufacturer object, the same as `getManufacturer()` returns, or `null` when
+the medicine has no manufacturer on record. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
 
 ## Looking up many medicines
 
