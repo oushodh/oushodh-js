@@ -1,3 +1,4 @@
+import type { Manufacturer } from "./manufacturer.js";
 import type { Monograph } from "./monograph.js";
 import type { Prices, UnitPrice } from "./prices.js";
 
@@ -23,8 +24,8 @@ export interface Medicine {
   dosage_form: string | null;
   strength: string | null;
   generic_name: string | null;
-  manufacturer: string | null;
-  manufacturer_id: number | null;
+  /** The manufacturer, as `getManufacturer()` returns it, or `null` when the medicine has none. */
+  manufacturer: Manufacturer | null;
   last_updated: string;
   dgda_listed: boolean;
   medicine_type: MedicineType | null;

@@ -155,10 +155,21 @@ describe("routes", () => {
 });
 
 describe("1.1.0 routes", () => {
-  it("parses manufacturer_id", async () => {
-    const { fetch } = mock(json({ ...medicine("MED-1"), manufacturer_id: 7, monograph: null }));
+  it("parses a medicine's manufacturer as the manufacturer object", async () => {
+    const { fetch } = mock(json({ ...medicine("MED-1"), manufacturer, monograph: null }));
 
-    expect((await client(fetch).getMedicine("MED-1")).manufacturer_id).toBe(7);
+    const found = await client(fetch).getMedicine("MED-1");
+
+    expect(found.manufacturer?.id).toBe(42);
+    expect(found.manufacturer?.name).toBe("Square Pharmaceuticals PLC.");
+    expect(found.manufacturer?.names).toEqual([{ name: "Square Pharma", role: "name" }]);
+    expect(found.manufacturer?.about?.paragraphs).toEqual(["A maker."]);
+  });
+
+  it("parses a medicine with no manufacturer as null", async () => {
+    const { fetch } = mock(json({ ...medicine("MED-1"), manufacturer: null, monograph: null }));
+
+    expect((await client(fetch).getMedicine("MED-1")).manufacturer).toBeNull();
   });
 
   it("listMedicines sends generic, form and manufacturer only when set", async () => {

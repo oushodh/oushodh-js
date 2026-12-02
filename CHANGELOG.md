@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2 Dec, 2026)
+
+- **Breaking:** `Medicine.manufacturer` is now the `Manufacturer` object (as `getManufacturer()` returns it) or `null`, not a string. Read `medicine.manufacturer?.name`.
+- **Breaking:** removed `Medicine.manufacturer_id`. Read `medicine.manufacturer?.id`. The `manufacturer` list filter still takes a manufacturer ID.
+
 ## 0.3.0 (2 Dec, 2026)
 
 - `Medicine.manufacturer_id`: the ID of the manufacturer, or `null`.
