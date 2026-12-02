@@ -1,4 +1,10 @@
-export type { FetchLike, ListMedicinesParams, OushodhOptions, SearchParams } from "./client.js";
+export type {
+  FetchLike,
+  ListManufacturersParams,
+  ListMedicinesParams,
+  OushodhOptions,
+  SearchParams,
+} from "./client.js";
 export { Oushodh, VERSION } from "./client.js";
 export type { ErrorCode } from "./errors/index.js";
 export {
@@ -13,6 +19,12 @@ export {
   TimeoutError,
 } from "./errors/index.js";
 export type {
+  LookupItem,
+  LookupResult,
+  Manufacturer,
+  ManufacturerAbout,
+  ManufacturerName,
+  ManufacturerPage,
   Medicine,
   MedicineDetail,
   MedicineType,

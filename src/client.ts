@@ -1,8 +1,17 @@
 import { OushodhError } from "./errors/index.js";
 import { type FetchLike, Transport } from "./http/transport.js";
-import type { Medicine, MedicineDetail, Meta, Page, SearchResult } from "./models/index.js";
+import type {
+  LookupResult,
+  Manufacturer,
+  ManufacturerPage,
+  Medicine,
+  MedicineDetail,
+  Meta,
+  Page,
+  SearchResult,
+} from "./models/index.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 export type { FetchLike };
 
@@ -28,6 +37,21 @@ export interface ListMedicinesParams {
   updatedSince?: string;
   /** Only medicines whose brand, generic or manufacturer starts with these words, or whose ID matches. */
   q?: string;
+  /** Only medicines with this generic name. */
+  generic?: string;
+  /** Only medicines in this dosage form, such as `Tablet`. */
+  form?: string;
+  /** Only medicines of this manufacturer, by manufacturer ID. */
+  manufacturer?: number;
+}
+
+export interface ListManufacturersParams {
+  /** Manufacturers on one page, 1 to 500. The API's default is 100. */
+  limit?: number;
+  /** The `next` value from the page before. */
+  cursor?: string;
+  /** Only manufacturers changed at or after this time, written like `2026-11-08T09:30:00Z`. */
+  updatedSince?: string;
 }
 
 export interface SearchParams {
@@ -80,6 +104,9 @@ export class Oushodh {
       cursor: params.cursor,
       updated_since: params.updatedSince,
       q: params.q,
+      generic: params.generic,
+      form: params.form,
+      manufacturer: params.manufacturer,
     });
   }
 
@@ -108,6 +135,46 @@ export class Oushodh {
   /** One medicine by its ID in any profile, an old ID, or its UUID. */
   getMedicine(ref: string): Promise<MedicineDetail> {
     return this.#json(`/v1/medicines/${encodeURIComponent(ref)}`, {});
+  }
+
+  /**
+   * Many medicines in one call, by ID in any profile, old ID or UUID, 1 to 100 refs. Each item answers one ref, in the
+   * order sent, with `medicine` or `null` and an `error`. A ref that names no medicine is not thrown. Each ref counts
+   * as one request against your limits.
+   */
+  lookupMedicines(refs: string[]): Promise<LookupResult> {
+    return this.#transport.post(`${this.baseUrl}/v1/medicines/lookup`, { refs }, (response) => response.json());
+  }
+
+  /** One page of manufacturers with at least one medicine, in ID order. */
+  listManufacturers(params: ListManufacturersParams = {}): Promise<ManufacturerPage> {
+    return this.#json("/v1/manufacturers", {
+      limit: params.limit,
+      cursor: params.cursor,
+      updated_since: params.updatedSince,
+    });
+  }
+
+  /** Every manufacturer, page after page, to the end. */
+  async *manufacturers(params: ListManufacturersParams = {}): AsyncGenerator<Manufacturer, void, undefined> {
+    let cursor = params.cursor;
+
+    while (true) {
+      const page = await this.listManufacturers({ ...params, cursor });
+
+      yield* page.items;
+
+      if (page.next === null) {
+        return;
+      }
+
+      cursor = page.next;
+    }
+  }
+
+  /** One manufacturer by its ID. */
+  getManufacturer(id: number): Promise<Manufacturer> {
+    return this.#json(`/v1/manufacturers/${encodeURIComponent(String(id))}`, {});
   }
 
   /** The address of a picture. It needs no key, so an `<img>` tag can show it. */
