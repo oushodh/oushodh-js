@@ -1,4 +1,5 @@
 export type {
+  BarcodeSearchParams,
   FetchLike,
   ListManufacturersParams,
   ListMedicinesParams,

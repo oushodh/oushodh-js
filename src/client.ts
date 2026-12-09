@@ -59,6 +59,15 @@ export interface SearchParams {
   limit?: number;
 }
 
+export interface BarcodeSearchParams {
+  /** Medicines on one page, 1 to 50. The API's default is 20. */
+  limit?: number;
+  /** Skip this many exact matches. The API's default is 0. */
+  offset?: number;
+  /** Include the manufacturer object. */
+  expand?: "manufacturer";
+}
+
 type Query = Record<string, string | number | undefined>;
 
 function envKey(): string | undefined {
@@ -130,6 +139,16 @@ export class Oushodh {
   /** The best matches for a person typing a name, best match first. */
   search(q: string, params: SearchParams = {}): Promise<SearchResult> {
     return this.#json("/v1/medicines/search", { q, limit: params.limit });
+  }
+
+  /** Exact GTIN lookup. The API validates the check digit and returns reviewed package matches only. */
+  searchByBarcode(code: string, params: BarcodeSearchParams = {}): Promise<SearchResult> {
+    return this.#json("/v1/medicines/barcode", {
+      code,
+      limit: params.limit,
+      offset: params.offset,
+      expand: params.expand,
+    });
   }
 
   /** One medicine by its ID in any profile, an old ID, or its UUID. */
