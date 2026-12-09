@@ -144,6 +144,24 @@ describe("routes", () => {
     expect(calls[0]?.url.searchParams.get("limit")).toBe("5");
   });
 
+  it("searchByBarcode sends the exact code and options", async () => {
+    const { calls, fetch } = mock(json({ items: [medicine("MED-1")], total: 1 }));
+    const result = await client(fetch).searchByBarcode("036000291452", {
+      limit: 5,
+      offset: 10,
+      expand: "manufacturer",
+    });
+
+    expect(calls[0]?.url.pathname).toBe("/v1/medicines/barcode");
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      code: "036000291452",
+      limit: "5",
+      offset: "10",
+      expand: "manufacturer",
+    });
+    expect(result.total).toBe(1);
+  });
+
   it("getMedicine encodes the ref and keeps unknown fields", async () => {
     const { calls, fetch } = mock(json({ ...medicine("MED-012933"), monograph: null }));
     const found = await client(fetch).getMedicine("MED/012933");
