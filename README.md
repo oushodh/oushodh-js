@@ -60,19 +60,19 @@ console.log(medicine.product_name, medicine.prices.unit?.amount, "BDT a unit");
 `new Oushodh({ apiKey: "oush_..." })` takes the key directly. With no key and no `OUSHODH_API_KEY`, the constructor
 throws an `OushodhError`.
 
-| Method                                                                           | Route                              | Returns                          |
-| -------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
-| `meta()`                                                                         | `GET /v1/meta`                     | `Promise<Meta>`                  |
-| `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer })` | `GET /v1/medicines`                | `Promise<Page>`                  |
-| `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
-| `search(q, { limit })`                                                           | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
-| `getMedicine(ref)`                                                               | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
-| `lookupMedicines(refs)`                                                          | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
-| `listManufacturers({ limit, cursor, updatedSince })`                             | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
-| `manufacturers({ limit, cursor, updatedSince })`                                 | `GET /v1/manufacturers`, each page | `AsyncGenerator<Manufacturer>`   |
-| `getManufacturer(id)`                                                            | `GET /v1/manufacturers/{id}`       | `Promise<Manufacturer>`          |
-| `imageUrl(file)`                                                                 | none                               | the picture's address            |
-| `getImage(file)`                                                                 | `GET /v1/images/{file}`            | `Promise<Uint8Array>`, the bytes |
+| Method                                                                                             | Route                              | Returns                          |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| `meta()`                                                                                           | `GET /v1/meta`                     | `Promise<Meta>`                  |
+| `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })` | `GET /v1/medicines`                | `Promise<Page>`                  |
+| `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
+| `search(q, { limit, offset, form, manufacturer, type, dgdaListed })`                               | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
+| `getMedicine(ref)`                                                                                 | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
+| `lookupMedicines(refs)`                                                                            | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
+| `listManufacturers({ limit, cursor, updatedSince })`                                               | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
+| `manufacturers({ limit, cursor, updatedSince })`                                                   | `GET /v1/manufacturers`, each page | `AsyncGenerator<Manufacturer>`   |
+| `getManufacturer(id)`                                                                              | `GET /v1/manufacturers/{id}`       | `Promise<Manufacturer>`          |
+| `imageUrl(file)`                                                                                   | none                               | the picture's address            |
+| `getImage(file)`                                                                                   | `GET /v1/images/{file}`            | `Promise<Uint8Array>`, the bytes |
 
 `meta()` names your account and counts the medicines your plan reads. Call it to check that a key works.
 
@@ -84,7 +84,7 @@ Fields keep their API names, such as `product_name`. A value no source gives is 
 
 ## Search by barcode
 
-Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 50 (default 20), `offset` defaults to 0, and `expand` may be `manufacturer`.
+Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 20 (default 10), `offset` defaults to 0, and `expand` may be `manufacturer`.
 
 ```ts
 const result = await oushodh.searchByBarcode("036000291452", { limit: 5, offset: 10, expand: "manufacturer" });
@@ -95,10 +95,10 @@ The result uses the same `items` and `total` shape as medicine search. A match i
 ## Paging
 
 `listMedicines()` returns one page: `items`, `next` and `total`. Pass `next` back as `cursor` for the next page.
-`next` is `null` on the last page. `limit` is 1 to 500, and 100 when you leave it out.
+`next` is `null` on the last page. `limit` is 1 to 10, and 10 when you leave it out; a larger number returns 10.
 
 ```ts
-let page = await oushodh.listMedicines({ limit: 500 });
+let page = await oushodh.listMedicines({ limit: 10 });
 
 while (true) {
   for (const medicine of page.items) {
@@ -109,14 +109,14 @@ while (true) {
     break;
   }
 
-  page = await oushodh.listMedicines({ limit: 500, cursor: page.next });
+  page = await oushodh.listMedicines({ limit: 10, cursor: page.next });
 }
 ```
 
 `medicines()` does the same for you. Use it with `for await`: it yields every medicine and follows `next` to the end.
 
 ```ts
-for await (const medicine of oushodh.medicines({ limit: 500 })) {
+for await (const medicine of oushodh.medicines({ limit: 10 })) {
   console.log(medicine.id, medicine.product_name);
 }
 ```
@@ -166,10 +166,10 @@ limits. The call is a read, so it is retried like a `GET`.
 
 `listManufacturers()` returns one page of manufacturers that have at least one medicine, in ID order, with `items`,
 `next` and `total`, and pages like `listMedicines()`. `manufacturers()` follows `next` to the end. Both take `limit`
-(1 to 500), `cursor` and `updatedSince`.
+(1 to 10), `cursor` and `updatedSince`.
 
 ```ts
-for await (const manufacturer of oushodh.manufacturers({ limit: 500 })) {
+for await (const manufacturer of oushodh.manufacturers({ limit: 10 })) {
   console.log(manufacturer.id, manufacturer.name, manufacturer.medicines);
 }
 
@@ -194,7 +194,7 @@ Copy every medicine once, then fetch only what changed.
 ```ts
 let since: string | undefined = await loadLastSync(); // undefined on the first sync
 
-for await (const medicine of oushodh.medicines({ limit: 500, updatedSince: since })) {
+for await (const medicine of oushodh.medicines({ limit: 10, updatedSince: since })) {
   await saveMedicine(medicine.uuid, medicine);
 
   if (since === undefined || medicine.last_updated > since) {
