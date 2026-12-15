@@ -144,6 +144,39 @@ describe("routes", () => {
     expect(calls[0]?.url.searchParams.get("limit")).toBe("5");
   });
 
+  it("search sends offset and the list filters only when set", async () => {
+    const { calls, fetch } = mock(json({ items: [], total: 0 }), json({ items: [], total: 0 }));
+
+    await client(fetch).search("napa", {
+      limit: 10,
+      offset: 20,
+      form: "Tablet",
+      manufacturer: 42,
+      type: "allopathic",
+      dgdaListed: false,
+    });
+    await client(fetch).search("napa");
+
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
+      q: "napa",
+      limit: "10",
+      offset: "20",
+      form: "Tablet",
+      manufacturer: "42",
+      type: "allopathic",
+      dgda_listed: "false",
+    });
+    expect([...(calls[1]?.url.searchParams.keys() ?? [])]).toEqual(["q"]);
+  });
+
+  it("listMedicines sends type and dgda_listed", async () => {
+    const { calls, fetch } = mock(json({ items: [], next: null, total: 0 }));
+
+    await client(fetch).listMedicines({ type: "herbal", dgdaListed: true });
+
+    expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({ type: "herbal", dgda_listed: "true" });
+  });
+
   it("searchByBarcode sends the exact code and options", async () => {
     const { calls, fetch } = mock(json({ items: [medicine("MED-1")], total: 1 }));
     const result = await client(fetch).searchByBarcode("036000291452", {

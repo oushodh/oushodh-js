@@ -8,6 +8,8 @@ export interface Medicine {
   id: string;
   uuid: string;
   brand: string;
+  /** The brand to show people, such as `Priga` for the brand `Priga 25 Capsule`. Never `null`: it is `brand` when nothing changed. */
+  display_brand: string;
   category: string | null;
   product_name: string;
   product_image: string | null;

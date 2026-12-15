@@ -6,6 +6,7 @@ import type {
   ManufacturerPage,
   Medicine,
   MedicineDetail,
+  MedicineType,
   Meta,
   Page,
   SearchResult,
@@ -29,7 +30,7 @@ export interface OushodhOptions {
 }
 
 export interface ListMedicinesParams {
-  /** Medicines on one page, 1 to 500. The API's default is 100. */
+  /** Medicines on one page, 1 to 10. The API's default is 10; a larger number returns 10. */
   limit?: number;
   /** The `next` value from the page before. */
   cursor?: string;
@@ -43,10 +44,14 @@ export interface ListMedicinesParams {
   form?: string;
   /** Only medicines of this manufacturer, by manufacturer ID. */
   manufacturer?: number;
+  /** Only medicines of this type. */
+  type?: MedicineType;
+  /** `true`: only medicines on the DGDA register. `false`: only those not on it. */
+  dgdaListed?: boolean;
 }
 
 export interface ListManufacturersParams {
-  /** Manufacturers on one page, 1 to 500. The API's default is 100. */
+  /** Manufacturers on one page, 1 to 10. The API's default is 10; a larger number returns 10. */
   limit?: number;
   /** The `next` value from the page before. */
   cursor?: string;
@@ -55,12 +60,22 @@ export interface ListManufacturersParams {
 }
 
 export interface SearchParams {
-  /** Most medicines to return, 1 to 50. The API's default is 20. */
+  /** Most medicines to return, 1 to 10. The API's default is 10; a larger number returns 10. */
   limit?: number;
+  /** Skip this many of the best matches, to show the next page. The API's default is 0. */
+  offset?: number;
+  /** Only medicines in this dosage form, such as `Tablet`. */
+  form?: string;
+  /** Only medicines of this manufacturer, by manufacturer ID. */
+  manufacturer?: number;
+  /** Only medicines of this type. */
+  type?: MedicineType;
+  /** `true`: only medicines on the DGDA register. `false`: only those not on it. */
+  dgdaListed?: boolean;
 }
 
 export interface BarcodeSearchParams {
-  /** Medicines on one page, 1 to 50. The API's default is 20. */
+  /** Medicines on one page, 1 to 20. The API's default is 10. */
   limit?: number;
   /** Skip this many exact matches. The API's default is 0. */
   offset?: number;
@@ -68,7 +83,7 @@ export interface BarcodeSearchParams {
   expand?: "manufacturer";
 }
 
-type Query = Record<string, string | number | undefined>;
+type Query = Record<string, string | number | boolean | undefined>;
 
 function envKey(): string | undefined {
   const process = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
@@ -116,6 +131,8 @@ export class Oushodh {
       generic: params.generic,
       form: params.form,
       manufacturer: params.manufacturer,
+      type: params.type,
+      dgda_listed: params.dgdaListed,
     });
   }
 
@@ -138,7 +155,15 @@ export class Oushodh {
 
   /** The best matches for a person typing a name, best match first. */
   search(q: string, params: SearchParams = {}): Promise<SearchResult> {
-    return this.#json("/v1/medicines/search", { q, limit: params.limit });
+    return this.#json("/v1/medicines/search", {
+      q,
+      limit: params.limit,
+      offset: params.offset,
+      form: params.form,
+      manufacturer: params.manufacturer,
+      type: params.type,
+      dgda_listed: params.dgdaListed,
+    });
   }
 
   /** Exact GTIN lookup. The API validates the check digit and returns reviewed package matches only. */

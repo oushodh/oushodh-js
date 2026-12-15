@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `search()` takes `offset` to page through the matches, and the list filters `form`, `manufacturer`, `type` and `dgdaListed`.
+- `listMedicines()` and `medicines()` take `type` and `dgdaListed`.
+- `Medicine.display_brand`: the brand to show people. The API has always sent it.
+- Doc comments give the API's real limits: 1 to 10 on a page for lists and search.
 - Add `searchByBarcode` for exact GTIN lookup with paging and manufacturer expansion.
 
 ## 0.4.0 (2 Dec, 2026)
