@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (15 Dec, 2026)
 
 - `search()` takes `offset` to page through the matches, and the list filters `form`, `manufacturer`, `type` and `dgdaListed`.
 - `listMedicines()` and `medicines()` take `type` and `dgdaListed`.
