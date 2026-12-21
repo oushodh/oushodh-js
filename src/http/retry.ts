@@ -7,8 +7,9 @@ export function retryDelay(error: unknown, attempt: number, maxRetries: number):
   }
 
   if (error instanceof RateLimitError) {
-    // quota_exceeded's Retry-After runs to the next month, so waiting is never right.
-    if (error.code === "quota_exceeded") {
+    // Only rate_limited clears in seconds. quota_exceeded and the daily codes send a Retry-After that runs to the
+    // Asia/Dhaka midnight or the month end, so waiting is never right.
+    if (error.code !== "rate_limited") {
       return null;
     }
 
