@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (21 Dec, 2026)
+
+- Fix: retry only `429 rate_limited`. `quota_exceeded`, `daily_page_limit`, `sweep_paused` and `daily_limit` throw at once.
+- `ErrorCode` lists `plan_required`, `invalid_cursor`, `body_too_large`, `daily_page_limit`, `daily_limit`, `sweep_paused` and `busy`.
+- Docs: free plan is 300 requests a month, lists and search return at most 10 items, lookup takes at most 10 refs.
+
 ## 0.5.0 (15 Dec, 2026)
 
 - `search()` takes `offset` to page through the matches, and the list filters `form`, `manufacturer`, `type` and `dgdaListed`.

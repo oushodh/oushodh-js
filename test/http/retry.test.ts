@@ -15,6 +15,12 @@ describe("retryDelay", () => {
     expect(retryDelay(error, 0, 2)).toBeNull();
   });
 
+  it.each(["daily_page_limit", "sweep_paused", "daily_limit"])("never retries %s", (code) => {
+    const error = new RateLimitError("until midnight", 429, code, 43_200);
+
+    expect(retryDelay(error, 0, 2)).toBeNull();
+  });
+
   it("backs off on a 5xx up to 8 seconds", () => {
     const delay = retryDelay(new ServerError("boom", 500, "internal"), 10, 20);
 

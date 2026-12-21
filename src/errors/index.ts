@@ -2,9 +2,16 @@ export type ErrorCode =
   | "bad_request"
   | "unauthorized"
   | "plan_expired"
+  | "plan_required"
+  | "invalid_cursor"
+  | "body_too_large"
   | "not_found"
   | "rate_limited"
   | "quota_exceeded"
+  | "daily_page_limit"
+  | "daily_limit"
+  | "sweep_paused"
+  | "busy"
   | "internal";
 
 export class OushodhError extends Error {
