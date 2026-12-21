@@ -84,7 +84,7 @@ Fields keep their API names, such as `product_name`. A value no source gives is 
 
 ## Search by barcode
 
-Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 20 (default 10), `offset` defaults to 0, and `expand` may be `manufacturer`.
+Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 10 (default 10; a larger number returns 10), `offset` defaults to 0, and `expand` may be `manufacturer`.
 
 ```ts
 const result = await oushodh.searchByBarcode("036000291452");
