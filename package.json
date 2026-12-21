@@ -1,6 +1,6 @@
 {
   "name": "@oushodh/sdk",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "JavaScript and TypeScript SDK for the Oushodh medicine data API",
   "keywords": [
     "oushodh",
