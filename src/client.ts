@@ -75,11 +75,11 @@ export interface SearchParams {
 }
 
 export interface BarcodeSearchParams {
-  /** Medicines on one page, 1 to 20. The API's default is 10. */
+  /** Medicines on one page, 1 to 10. The API's default is 10; a larger number returns 10. */
   limit?: number;
   /** Skip this many exact matches. The API's default is 0. */
   offset?: number;
-  /** Include the manufacturer object. */
+  /** Include the manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
   expand?: "manufacturer";
 }
 
@@ -182,7 +182,7 @@ export class Oushodh {
   }
 
   /**
-   * Many medicines in one call, by ID in any profile, old ID or UUID, 1 to 100 refs. Each item answers one ref, in the
+   * Many medicines in one call, by ID in any profile, old ID or UUID, 1 to 10 refs. Each item answers one ref, in the
    * order sent, with `medicine` or `null` and an `error`. A ref that names no medicine is not thrown. Each ref counts
    * as one request against your limits.
    */

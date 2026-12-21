@@ -32,7 +32,7 @@ The same code is also on npm as `oushodh`. If you install that name, import from
 ## Quickstart
 
 Sign up at [app.oushodh.dev/sign-up](https://app.oushodh.dev/sign-up) with your email or Google. A new account starts
-free: one key on a test app, 1,000 requests a month and 10 a minute. On the API keys page, add a test app, then make a
+free: one key on a test app, 300 requests a month and 10 a minute. On the API keys page, add a test app, then make a
 key for it. A key starts with `oush_` and is shown once. Keep it on your server: never put it in a web page, a mobile
 app or a public repository. A production app needs a plan; plans start at $5 a month
 ([pricing](https://oushodh.dev/pricing)).
@@ -87,7 +87,7 @@ Fields keep their API names, such as `product_name`. A value no source gives is 
 Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 20 (default 10), `offset` defaults to 0, and `expand` may be `manufacturer`.
 
 ```ts
-const result = await oushodh.searchByBarcode("036000291452", { limit: 5, offset: 10, expand: "manufacturer" });
+const result = await oushodh.searchByBarcode("036000291452");
 ```
 
 The result uses the same `items` and `total` shape as medicine search. A match identifies a product/package; it does not verify a particular pack's authenticity, batch, or expiry.
@@ -142,7 +142,7 @@ the medicine has no manufacturer on record. Read `medicine.manufacturer?.name` o
 
 ## Looking up many medicines
 
-`lookupMedicines(refs)` reads 1 to 100 medicines in one call. A ref is an ID in any profile, an old ID or a UUID, as in
+`lookupMedicines(refs)` reads 1 to 10 medicines in one call. A ref is an ID in any profile, an old ID or a UUID, as in
 `getMedicine()`. The answer has one item for each ref, in the order you sent them.
 
 ```ts
@@ -159,7 +159,7 @@ for (const item of items) {
 
 A ref that names no medicine is not an error: its item has `medicine: null` and an `error` with a `code` and a
 `message`. `ambiguous` means a display ID is in more than one profile: send the UUID. A request the API rejects, such
-as an empty list or more than 100 refs, throws a `BadRequestError`. Each ref counts as one request against your
+as an empty list or more than 10 refs, throws a `BadRequestError`. Each ref counts as one request against your
 limits. The call is a read, so it is retried like a `GET`.
 
 ## Manufacturers
@@ -236,16 +236,17 @@ if (url !== null && url.startsWith(oushodh.imageUrl(""))) {
 Every error extends `OushodhError`. It has `status` (the HTTP status), `code` (the API's error code) and `message`.
 Match on the class or on `code`, never on `message`: the message is for people and may change.
 
-| Class                 | Status | `code`                             |
-| --------------------- | ------ | ---------------------------------- |
-| `BadRequestError`     | 400    | `bad_request`                      |
-| `AuthenticationError` | 401    | `unauthorized`                     |
-| `PlanError`           | 403    | `plan_expired`                     |
-| `NotFoundError`       | 404    | `not_found`                        |
-| `RateLimitError`      | 429    | `rate_limited` or `quota_exceeded` |
-| `ServerError`         | 5xx    | `internal`                         |
-| `ConnectionError`     | none   | none: the network failed           |
-| `TimeoutError`        | none   | none: the attempt timed out        |
+| Class                 | Status | `code`                                                                                |
+| --------------------- | ------ | ------------------------------------------------------------------------------------- |
+| `BadRequestError`     | 400    | `bad_request` or `invalid_cursor`                                                     |
+| `AuthenticationError` | 401    | `unauthorized`                                                                        |
+| `PlanError`           | 403    | `plan_expired` or `plan_required`                                                     |
+| `NotFoundError`       | 404    | `not_found`                                                                           |
+| `OushodhError`        | 413    | `body_too_large`                                                                      |
+| `RateLimitError`      | 429    | `rate_limited`, `quota_exceeded`, `daily_page_limit`, `sweep_paused` or `daily_limit` |
+| `ServerError`         | 5xx    | `internal` or `busy` (503)                                                            |
+| `ConnectionError`     | none   | none: the network failed                                                              |
+| `TimeoutError`        | none   | none: the attempt timed out                                                           |
 
 `TimeoutError` extends `ConnectionError`. Both have `status` and `code` set to `null`. When an error body is not JSON,
 `code` is `null` and the message is `HTTP <status>`. The key never appears in an error message or a URL.
@@ -271,17 +272,18 @@ try {
 Your plan sets how many requests each key may make in a minute (60 a minute on Developer). It also sets how many
 requests your account may make in a month. See [Rate limits](https://oushodh.dev/docs/rate-limits).
 
-An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 1,000 a month for the
-whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 requests a month.
+An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 300 a month for the
+whole account. On a plan, a test app's keys run at 10 a minute and share the plan's monthly requests.
 
 - Over the minute's limit, the API answers `429 rate_limited`. The `Retry-After` header says how many seconds to wait.
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitError` with
   the seconds in `retryAfter`.
-- When the month's requests are used up, the API answers `429 quota_exceeded` until the next month. The client never
-  retries it. It throws a `RateLimitError` at once, and `retryAfter` counts the seconds to the next month.
+- The client retries only `rate_limited`. It throws a `RateLimitError` at once for `quota_exceeded`, `daily_page_limit`,
+  `sweep_paused` and `daily_limit`, and never sleeps on them. Their `Retry-After` runs to midnight in Bangladesh
+  (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those seconds. Stop the job and start again then.
 - After a `5xx`, a network error or a timeout, the client backs off and tries again, up to `maxRetries` times. Each
   wait is about twice the last, with a random part, and at most 8 seconds.
-- The client never retries a `400`, `401`, `403` or `404`: the same request gets the same answer.
+- The client never retries a `400`, `401`, `403`, `404` or `413`: the same request gets the same answer.
 
 Every route only reads, so a retry is always safe, including `lookupMedicines()`, which is a `POST`. Set `maxRetries: 0` to turn retries off.
 
@@ -289,8 +291,10 @@ Every route only reads, so a retry is always safe, including `lookupMedicines()`
 
 Every plan reads every medicine: lists, search, lookups by ID, images and `updated_since` sync. Plans differ in
 requests a month, requests a minute per key, the number of API keys, and how many production apps the licence allows
-(Developer 1, Team up to 5, Agency unlimited, Custom as agreed in writing). The production-app limit is a licence
-term: the API does not enforce it.
+(Developer 1, Team up to 5, Custom as agreed in writing). The portal enforces the production-app limit: an app
+over it gets `403 app_limit`.
+
+A `403 plan_required` means a free account asked for the manufacturer endpoints or `expand=manufacturer`.
 
 A `403 plan_expired` means the account's plan has ended, or a production app's key has no plan: the free tier runs test
 apps only. The client throws a `PlanError` with `code` `plan_expired`. The API no longer sends `403 plan_limit`, and
