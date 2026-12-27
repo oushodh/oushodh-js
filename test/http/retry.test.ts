@@ -15,7 +15,7 @@ describe("retryDelay", () => {
     expect(retryDelay(error, 0, 2)).toBeNull();
   });
 
-  it.each(["daily_page_limit", "sweep_paused", "daily_limit"])("never retries %s", (code) => {
+  it.each(["daily_page_limit", "daily_search_limit", "sweep_paused", "daily_limit"])("never retries %s", (code) => {
     const error = new RateLimitError("until midnight", 429, code, 43_200);
 
     expect(retryDelay(error, 0, 2)).toBeNull();

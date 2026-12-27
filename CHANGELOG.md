@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `ErrorCode` lists `daily_search_limit`: a free or test key reached its searches for the day. It is not retried.
+- Docs: the barcode call is in the list of methods, and the README says manufacturers.
+
 ## 0.5.1 (21 Dec, 2026)
 
 - Fix: retry only `429 rate_limited`. `quota_exceeded`, `daily_page_limit`, `sweep_paused` and `daily_limit` throw at once.

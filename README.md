@@ -9,8 +9,9 @@ The official JavaScript and TypeScript client for the Oushodh API.
 
 ## What Oushodh is
 
-Oushodh serves Bangladesh medicine data over a REST API: brands, generics, prices and makers. Make a key in the member
-portal at [app.oushodh.dev](https://app.oushodh.dev), and read the docs at [oushodh.dev/docs](https://oushodh.dev/docs).
+Oushodh serves Bangladesh medicine data over a REST API: brands, generics, prices and manufacturers. Make a key in the
+member portal at [app.oushodh.dev](https://app.oushodh.dev), and read the docs at
+[oushodh.dev/docs](https://oushodh.dev/docs).
 
 The SDK is written in TypeScript and ships as ESM with types. It has no runtime dependencies: it uses the platform's
 `fetch`. It needs Node.js 20 or newer, or another runtime with `fetch`.
@@ -66,6 +67,7 @@ throws an `OushodhError`.
 | `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })` | `GET /v1/medicines`                | `Promise<Page>`                  |
 | `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
 | `search(q, { limit, offset, form, manufacturer, type, dgdaListed })`                               | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
+| `searchByBarcode(code, { limit, offset, expand })` | `GET /v1/medicines/barcode` | `Promise<SearchResult>` |
 | `getMedicine(ref)`                                                                                 | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
 | `lookupMedicines(refs)`                                                                            | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
 | `listManufacturers({ limit, cursor, updatedSince })`                                               | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
@@ -125,11 +127,13 @@ Search has no cursor. To page through every match, use `medicines({ q })`.
 
 ## Filters
 
-`listMedicines()` and `medicines()` take three filters besides `q`. They are sent only when set, and they combine.
+`listMedicines()` and `medicines()` take five filters besides `q`. They are sent only when set, and they combine.
 
 - `generic`: only medicines with this generic name, such as `"Paracetamol"`.
 - `form`: only medicines in this dosage form, such as `"Tablet"`.
 - `manufacturer`: only medicines of this manufacturer, by manufacturer ID (a number).
+- `type`: one of `"allopathic"`, `"homoeopathic"`, `"herbal"`, `"ayurvedic"` or `"unani"`.
+- `dgdaListed`: `true` for medicines on the DGDA register, `false` for the rest.
 
 ```ts
 for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "Tablet" })) {
@@ -243,7 +247,7 @@ Match on the class or on `code`, never on `message`: the message is for people a
 | `PlanError`           | 403    | `plan_expired` or `plan_required`                                                     |
 | `NotFoundError`       | 404    | `not_found`                                                                           |
 | `OushodhError`        | 413    | `body_too_large`                                                                      |
-| `RateLimitError`      | 429    | `rate_limited`, `quota_exceeded`, `daily_page_limit`, `sweep_paused` or `daily_limit` |
+| `RateLimitError`      | 429    | `rate_limited`, `quota_exceeded`, `daily_page_limit`, `daily_search_limit`, `sweep_paused` or `daily_limit` |
 | `ServerError`         | 5xx    | `internal` or `busy` (503)                                                            |
 | `ConnectionError`     | none   | none: the network failed                                                              |
 | `TimeoutError`        | none   | none: the attempt timed out                                                           |
@@ -279,8 +283,9 @@ whole account. On a plan, a test app's keys run at 10 a minute and share the pla
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitError` with
   the seconds in `retryAfter`.
 - The client retries only `rate_limited`. It throws a `RateLimitError` at once for `quota_exceeded`, `daily_page_limit`,
-  `sweep_paused` and `daily_limit`, and never sleeps on them. Their `Retry-After` runs to midnight in Bangladesh
-  (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those seconds. Stop the job and start again then.
+  `daily_search_limit`, `sweep_paused` and `daily_limit`, and never sleeps on them. Their `Retry-After` runs to midnight
+  in Bangladesh (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those seconds. Stop the job and start
+  again then.
 - After a `5xx`, a network error or a timeout, the client backs off and tries again, up to `maxRetries` times. Each
   wait is about twice the last, with a random part, and at most 8 seconds.
 - The client never retries a `400`, `401`, `403`, `404` or `413`: the same request gets the same answer.

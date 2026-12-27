@@ -382,7 +382,7 @@ describe("errors", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it.each(["daily_page_limit", "sweep_paused", "daily_limit"])("does not retry or sleep on %s", async (code) => {
+  it.each(["daily_page_limit", "daily_search_limit", "sweep_paused", "daily_limit"])("does not retry or sleep on %s", async (code) => {
     const { calls, fetch } = mock(apiError(429, code, "Stopped", { "Retry-After": "43200" }), json({}));
     const error = await client(fetch)
       .meta()

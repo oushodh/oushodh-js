@@ -9,6 +9,7 @@ export type ErrorCode =
   | "rate_limited"
   | "quota_exceeded"
   | "daily_page_limit"
+  | "daily_search_limit"
   | "daily_limit"
   | "sweep_paused"
   | "busy"
