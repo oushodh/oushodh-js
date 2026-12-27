@@ -67,7 +67,7 @@ throws an `OushodhError`.
 | `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })` | `GET /v1/medicines`                | `Promise<Page>`                  |
 | `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
 | `search(q, { limit, offset, form, manufacturer, type, dgdaListed })`                               | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
-| `searchByBarcode(code, { limit, offset, expand })` | `GET /v1/medicines/barcode` | `Promise<SearchResult>` |
+| `searchByBarcode(code, { limit, offset, expand })`                                                 | `GET /v1/medicines/barcode`        | `Promise<SearchResult>`          |
 | `getMedicine(ref)`                                                                                 | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
 | `lookupMedicines(refs)`                                                                            | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
 | `listManufacturers({ limit, cursor, updatedSince })`                                               | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
@@ -141,8 +141,8 @@ for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "
 }
 ```
 
-`manufacturer` on a medicine is the full manufacturer object, the same as `getManufacturer()` returns, or `null` when
-the medicine has no manufacturer on record. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
+`manufacturer` on a medicine holds its `id` and `name`, or is `null` when the medicine has no manufacturer on
+record. `getManufacturer()`, on a paid plan, returns the whole object. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
 
 ## Looking up many medicines
 
@@ -240,17 +240,17 @@ if (url !== null && url.startsWith(oushodh.imageUrl(""))) {
 Every error extends `OushodhError`. It has `status` (the HTTP status), `code` (the API's error code) and `message`.
 Match on the class or on `code`, never on `message`: the message is for people and may change.
 
-| Class                 | Status | `code`                                                                                |
-| --------------------- | ------ | ------------------------------------------------------------------------------------- |
-| `BadRequestError`     | 400    | `bad_request` or `invalid_cursor`                                                     |
-| `AuthenticationError` | 401    | `unauthorized`                                                                        |
-| `PlanError`           | 403    | `plan_expired` or `plan_required`                                                     |
-| `NotFoundError`       | 404    | `not_found`                                                                           |
-| `OushodhError`        | 413    | `body_too_large`                                                                      |
+| Class                 | Status | `code`                                                                                                      |
+| --------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `BadRequestError`     | 400    | `bad_request` or `invalid_cursor`                                                                           |
+| `AuthenticationError` | 401    | `unauthorized`                                                                                              |
+| `PlanError`           | 403    | `plan_expired` or `plan_required`                                                                           |
+| `NotFoundError`       | 404    | `not_found`                                                                                                 |
+| `OushodhError`        | 413    | `body_too_large`                                                                                            |
 | `RateLimitError`      | 429    | `rate_limited`, `quota_exceeded`, `daily_page_limit`, `daily_search_limit`, `sweep_paused` or `daily_limit` |
-| `ServerError`         | 5xx    | `internal` or `busy` (503)                                                            |
-| `ConnectionError`     | none   | none: the network failed                                                              |
-| `TimeoutError`        | none   | none: the attempt timed out                                                           |
+| `ServerError`         | 5xx    | `internal` or `busy` (503)                                                                                  |
+| `ConnectionError`     | none   | none: the network failed                                                                                    |
+| `TimeoutError`        | none   | none: the attempt timed out                                                                                 |
 
 `TimeoutError` extends `ConnectionError`. Both have `status` and `code` set to `null`. When an error body is not JSON,
 `code` is `null` and the message is `HTTP <status>`. The key never appears in an error message or a URL.
