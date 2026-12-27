@@ -141,8 +141,8 @@ for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "
 }
 ```
 
-`manufacturer` on a medicine is the full manufacturer object, the same as `getManufacturer()` returns, or `null` when
-the medicine has no manufacturer on record. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
+`manufacturer` on a medicine holds its `id` and `name`, or is `null` when the medicine has no manufacturer on
+record. `getManufacturer()`, on a paid plan, returns the whole object. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
 
 ## Looking up many medicines
 
