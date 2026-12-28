@@ -26,7 +26,7 @@ export interface Medicine {
   dosage_form: string | null;
   strength: string | null;
   generic_name: string | null;
-  /** The manufacturer, as `getManufacturer()` returns it, or `null` when the medicine has none. */
+  /** The manufacturer, or `null` when the medicine has none. Only `id` and `name` are sent; `getManufacturer(id)` returns the rest. */
   manufacturer: Manufacturer | null;
   last_updated: string;
   dgda_listed: boolean;
