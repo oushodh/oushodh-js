@@ -3,8 +3,10 @@ import { type FetchLike, Transport } from "./http/transport.js";
 import type {
   LookupResult,
   Manufacturer,
+  ManufacturerCard,
   ManufacturerPage,
   Medicine,
+  MedicineCard,
   MedicineDetail,
   MedicineType,
   Meta,
@@ -12,9 +14,11 @@ import type {
   SearchResult,
 } from "./models/index.js";
 
-export const VERSION = "0.5.1";
+export const VERSION = "0.6.0";
 
 export type { FetchLike };
+
+export type View = "card" | "full";
 
 export interface OushodhOptions {
   /** An API key from the member portal. Defaults to the `OUSHODH_API_KEY` environment variable. */
@@ -48,6 +52,10 @@ export interface ListMedicinesParams {
   type?: MedicineType;
   /** `true`: only medicines on the DGDA register. `false`: only those not on it. */
   dgdaListed?: boolean;
+  /** `card` (the default): short records. `full`: whole records. Needs a paid plan: a free key gets `403 plan_required`. */
+  view?: View;
+  /** `manufacturer`: each medicine's whole manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
+  expand?: "manufacturer";
 }
 
 export interface ListManufacturersParams {
@@ -57,6 +65,8 @@ export interface ListManufacturersParams {
   cursor?: string;
   /** Only manufacturers changed at or after this time, written like `2026-11-08T09:30:00Z`. */
   updatedSince?: string;
+  /** `card` (the default): short records. `full`: whole records. Needs a paid plan: a free key gets `403 plan_required`. */
+  view?: View;
 }
 
 export interface SearchParams {
@@ -72,6 +82,10 @@ export interface SearchParams {
   type?: MedicineType;
   /** `true`: only medicines on the DGDA register. `false`: only those not on it. */
   dgdaListed?: boolean;
+  /** `card` (the default): short records. `full`: whole records. Needs a paid plan: a free key gets `403 plan_required`. */
+  view?: View;
+  /** `manufacturer`: each medicine's whole manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
+  expand?: "manufacturer";
 }
 
 export interface BarcodeSearchParams {
@@ -79,9 +93,16 @@ export interface BarcodeSearchParams {
   limit?: number;
   /** Skip this many exact matches. The API's default is 0. */
   offset?: number;
-  /** Include the manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
+  /** `manufacturer`: each medicine's whole manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
   expand?: "manufacturer";
 }
+
+export interface MedicineParams {
+  /** `manufacturer`: each medicine's whole manufacturer object. Needs a paid plan: a free key gets `403 plan_required`. */
+  expand?: "manufacturer";
+}
+
+type Full = { view: "full" };
 
 type Query = Record<string, string | number | boolean | undefined>;
 
@@ -121,7 +142,9 @@ export class Oushodh {
     return this.#json("/v1/meta", {});
   }
 
-  /** One page of medicines, in the order of their permanent number. */
+  /** One page of medicines, in the order of their permanent number. Short records, unless `view` is `full`. */
+  listMedicines(params: ListMedicinesParams & Full): Promise<Page<Medicine>>;
+  listMedicines(params?: ListMedicinesParams): Promise<Page>;
   listMedicines(params: ListMedicinesParams = {}): Promise<Page> {
     return this.#json("/v1/medicines", {
       limit: params.limit,
@@ -133,11 +156,15 @@ export class Oushodh {
       manufacturer: params.manufacturer,
       type: params.type,
       dgda_listed: params.dgdaListed,
+      view: params.view,
+      expand: params.expand,
     });
   }
 
   /** Every medicine, page after page, to the end. */
-  async *medicines(params: ListMedicinesParams = {}): AsyncGenerator<Medicine, void, undefined> {
+  medicines(params: ListMedicinesParams & Full): AsyncGenerator<Medicine, void, undefined>;
+  medicines(params?: ListMedicinesParams): AsyncGenerator<MedicineCard, void, undefined>;
+  async *medicines(params: ListMedicinesParams = {}): AsyncGenerator<MedicineCard, void, undefined> {
     let cursor = params.cursor;
 
     while (true) {
@@ -153,7 +180,9 @@ export class Oushodh {
     }
   }
 
-  /** The best matches for a person typing a name, best match first. */
+  /** The best matches for a person typing a name, best match first. Short records, unless `view` is `full`. */
+  search(q: string, params: SearchParams & Full): Promise<SearchResult<Medicine>>;
+  search(q: string, params?: SearchParams): Promise<SearchResult>;
   search(q: string, params: SearchParams = {}): Promise<SearchResult> {
     return this.#json("/v1/medicines/search", {
       q,
@@ -163,11 +192,13 @@ export class Oushodh {
       manufacturer: params.manufacturer,
       type: params.type,
       dgda_listed: params.dgdaListed,
+      view: params.view,
+      expand: params.expand,
     });
   }
 
-  /** Exact GTIN lookup. The API validates the check digit and returns reviewed package matches only. */
-  searchByBarcode(code: string, params: BarcodeSearchParams = {}): Promise<SearchResult> {
+  /** Exact GTIN lookup. The API validates the check digit and returns reviewed package matches only, as whole records. */
+  searchByBarcode(code: string, params: BarcodeSearchParams = {}): Promise<SearchResult<Medicine>> {
     return this.#json("/v1/medicines/barcode", {
       code,
       limit: params.limit,
@@ -177,8 +208,8 @@ export class Oushodh {
   }
 
   /** One medicine by its ID in any profile, an old ID, or its UUID. */
-  getMedicine(ref: string): Promise<MedicineDetail> {
-    return this.#json(`/v1/medicines/${encodeURIComponent(ref)}`, {});
+  getMedicine(ref: string, params: MedicineParams = {}): Promise<MedicineDetail> {
+    return this.#json(`/v1/medicines/${encodeURIComponent(ref)}`, { expand: params.expand });
   }
 
   /**
@@ -186,21 +217,28 @@ export class Oushodh {
    * order sent, with `medicine` or `null` and an `error`. A ref that names no medicine is not thrown. Each ref counts
    * as one request against your limits.
    */
-  lookupMedicines(refs: string[]): Promise<LookupResult> {
-    return this.#transport.post(`${this.baseUrl}/v1/medicines/lookup`, { refs }, (response) => response.json());
+  lookupMedicines(refs: string[], params: MedicineParams = {}): Promise<LookupResult> {
+    const url = this.#url("/v1/medicines/lookup", { expand: params.expand });
+
+    return this.#transport.post(url, { refs }, (response) => response.json());
   }
 
-  /** One page of manufacturers with at least one medicine, in ID order. */
+  /** One page of manufacturers with at least one medicine, in ID order. Short records, unless `view` is `full`. */
+  listManufacturers(params: ListManufacturersParams & Full): Promise<ManufacturerPage<Manufacturer>>;
+  listManufacturers(params?: ListManufacturersParams): Promise<ManufacturerPage>;
   listManufacturers(params: ListManufacturersParams = {}): Promise<ManufacturerPage> {
     return this.#json("/v1/manufacturers", {
       limit: params.limit,
       cursor: params.cursor,
       updated_since: params.updatedSince,
+      view: params.view,
     });
   }
 
   /** Every manufacturer, page after page, to the end. */
-  async *manufacturers(params: ListManufacturersParams = {}): AsyncGenerator<Manufacturer, void, undefined> {
+  manufacturers(params: ListManufacturersParams & Full): AsyncGenerator<Manufacturer, void, undefined>;
+  manufacturers(params?: ListManufacturersParams): AsyncGenerator<ManufacturerCard, void, undefined>;
+  async *manufacturers(params: ListManufacturersParams = {}): AsyncGenerator<ManufacturerCard, void, undefined> {
     let cursor = params.cursor;
 
     while (true) {
@@ -234,6 +272,10 @@ export class Oushodh {
   }
 
   #json<T>(path: string, query: Query): Promise<T> {
+    return this.#transport.get(this.#url(path, query), true, (response) => response.json() as Promise<T>);
+  }
+
+  #url(path: string, query: Query): string {
     const search = new URLSearchParams();
 
     for (const [name, value] of Object.entries(query)) {
@@ -243,8 +285,7 @@ export class Oushodh {
     }
 
     const qs = search.toString();
-    const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
 
-    return this.#transport.get(url, true, (response) => response.json() as Promise<T>);
+    return `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
   }
 }

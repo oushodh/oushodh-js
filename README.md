@@ -61,20 +61,20 @@ console.log(medicine.product_name, medicine.prices.unit?.amount, "BDT a unit");
 `new Oushodh({ apiKey: "oush_..." })` takes the key directly. With no key and no `OUSHODH_API_KEY`, the constructor
 throws an `OushodhError`.
 
-| Method                                                                                             | Route                              | Returns                          |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
-| `meta()`                                                                                           | `GET /v1/meta`                     | `Promise<Meta>`                  |
-| `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })` | `GET /v1/medicines`                | `Promise<Page>`                  |
-| `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<Medicine>`       |
-| `search(q, { limit, offset, form, manufacturer, type, dgdaListed })`                               | `GET /v1/medicines/search`         | `Promise<SearchResult>`          |
-| `searchByBarcode(code, { limit, offset, expand })`                                                 | `GET /v1/medicines/barcode`        | `Promise<SearchResult>`          |
-| `getMedicine(ref)`                                                                                 | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`        |
-| `lookupMedicines(refs)`                                                                            | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`          |
-| `listManufacturers({ limit, cursor, updatedSince })`                                               | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`      |
-| `manufacturers({ limit, cursor, updatedSince })`                                                   | `GET /v1/manufacturers`, each page | `AsyncGenerator<Manufacturer>`   |
-| `getManufacturer(id)`                                                                              | `GET /v1/manufacturers/{id}`       | `Promise<Manufacturer>`          |
-| `imageUrl(file)`                                                                                   | none                               | the picture's address            |
-| `getImage(file)`                                                                                   | `GET /v1/images/{file}`            | `Promise<Uint8Array>`, the bytes |
+| Method                                                                                                           | Route                              | Returns                            |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------- |
+| `meta()`                                                                                                         | `GET /v1/meta`                     | `Promise<Meta>`                    |
+| `listMedicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed, view, expand })` | `GET /v1/medicines`                | `Promise<Page>`                    |
+| `medicines({ limit, cursor, updatedSince, q, generic, form, manufacturer, type, dgdaListed, view, expand })`     | `GET /v1/medicines`, each page     | `AsyncGenerator<MedicineCard>`     |
+| `search(q, { limit, offset, form, manufacturer, type, dgdaListed, view, expand })`                               | `GET /v1/medicines/search`         | `Promise<SearchResult>`            |
+| `searchByBarcode(code, { limit, offset, expand })`                                                               | `GET /v1/medicines/barcode`        | `Promise<SearchResult<Medicine>>`  |
+| `getMedicine(ref, { expand })`                                                                                   | `GET /v1/medicines/{ref}`          | `Promise<MedicineDetail>`          |
+| `lookupMedicines(refs, { expand })`                                                                              | `POST /v1/medicines/lookup`        | `Promise<LookupResult>`            |
+| `listManufacturers({ limit, cursor, updatedSince, view })`                                                       | `GET /v1/manufacturers`            | `Promise<ManufacturerPage>`        |
+| `manufacturers({ limit, cursor, updatedSince, view })`                                                           | `GET /v1/manufacturers`, each page | `AsyncGenerator<ManufacturerCard>` |
+| `getManufacturer(id)`                                                                                            | `GET /v1/manufacturers/{id}`       | `Promise<Manufacturer>`            |
+| `imageUrl(file)`                                                                                                 | none                               | the picture's address              |
+| `getImage(file)`                                                                                                 | `GET /v1/images/{file}`            | `Promise<Uint8Array>`, the bytes   |
 
 `meta()` names your account and counts the medicines your plan reads. Call it to check that a key works.
 
@@ -83,6 +83,24 @@ and its `monograph`.
 
 Fields keep their API names, such as `product_name`. A value no source gives is `null`. The API only gains fields in
 `/v1`, and the SDK keeps fields it does not know.
+
+## Short and whole records
+
+Lists and name search give a short record for each medicine, a `MedicineCard`: `id`, `uuid`, `product_name`, `brand`,
+`strength`, `dosage_form`, `generic_name`, `manufacturer`, `price`, `price_per`, `product_image` and `last_updated`.
+Manufacturer lists give a `ManufacturerCard`: `id`, `name`, `medicine_type`, `medicines` and `updated_at`.
+
+`getMedicine()`, `lookupMedicines()`, `searchByBarcode()` and `getManufacturer()` give the whole record. On a paid plan,
+`view: "full"` gives whole records on lists and search too, typed as `Medicine` or `Manufacturer`:
+
+```ts
+const page = await oushodh.listMedicines({ view: "full" });
+
+console.log(page.items[0]?.prices.unit?.amount);
+```
+
+A medicine's `manufacturer` holds its `id` and `name`, or is `null` when the medicine has none on record. On a paid
+plan, `expand: "manufacturer"` puts the whole manufacturer there. Without it, the other fields are `undefined`.
 
 ## Search by barcode
 
@@ -141,9 +159,6 @@ for await (const medicine of oushodh.medicines({ generic: "Paracetamol", form: "
 }
 ```
 
-`manufacturer` on a medicine holds its `id` and `name`, or is `null` when the medicine has no manufacturer on
-record. `getManufacturer()`, on a paid plan, returns the whole object. Read `medicine.manufacturer?.name` or `medicine.manufacturer?.id`.
-
 ## Looking up many medicines
 
 `lookupMedicines(refs)` reads 1 to 10 medicines in one call. A ref is an ID in any profile, an old ID or a UUID, as in
@@ -170,7 +185,7 @@ limits. The call is a read, so it is retried like a `GET`.
 
 `listManufacturers()` returns one page of manufacturers that have at least one medicine, in ID order, with `items`,
 `next` and `total`, and pages like `listMedicines()`. `manufacturers()` follows `next` to the end. Both take `limit`
-(1 to 10), `cursor` and `updatedSince`.
+(1 to 10), `cursor`, `updatedSince` and `view`.
 
 ```ts
 for await (const manufacturer of oushodh.manufacturers({ limit: 10 })) {
@@ -211,6 +226,7 @@ await saveLastSync(since);
 
 - `updatedSince` is a string in UTC, to the whole second, such as `2026-11-08T09:30:00Z`. The `last_updated` of a
   medicine is already in that form.
+- The loop saves short records. To keep whole ones, add `view: "full"` on a paid plan.
 - "At or after" means a change in the same second is never missed. The medicine that set the time comes back once
   more, so save by `uuid`.
 - Store `uuid` as the key: it never changes. Show `id` to people.
@@ -218,8 +234,8 @@ await saveLastSync(since);
 
 ## Images
 
-`product_image` is the address of the medicine's picture, or `null`. `images` lists every picture, `product_image`
-first. An address under `/v1/images/` is a copy Oushodh keeps. It needs no key, so an `<img>` tag can show it, and it
+`product_image` is the address of the medicine's picture, or `null`. On a whole record, `images` lists
+every picture, `product_image` first. An address under `/v1/images/` is a copy Oushodh keeps. It needs no key, so an `<img>` tag can show it, and it
 never changes. Any other address belongs to the source, and it can move or be removed.
 
 `getImage()` takes the file name, not the whole address, and sends no key:
@@ -299,7 +315,8 @@ requests a month, requests a minute per key, the number of API keys, and how man
 (Developer 1, Team up to 5, Custom as agreed in writing). The portal enforces the production-app limit: an app
 over it gets `403 app_limit`.
 
-A `403 plan_required` means a free account asked for the manufacturer endpoints or `expand=manufacturer`.
+A `403 plan_required` means a free account asked for the manufacturer endpoints, `view: "full"` or
+`expand: "manufacturer"`.
 
 A `403 plan_expired` means the account's plan has ended, or a production app's key has no plan: the free tier runs test
 apps only. The client throws a `PlanError` with `code` `plan_expired`. The API no longer sends `403 plan_limit`, and

@@ -1,12 +1,12 @@
-import type { Medicine } from "./medicine.js";
+import type { MedicineCard } from "./medicine.js";
 
-export interface Page {
-  items: Medicine[];
+export interface Page<T extends MedicineCard = MedicineCard> {
+  items: T[];
   next: string | null;
   total: number;
 }
 
-export interface SearchResult {
-  items: Medicine[];
+export interface SearchResult<T extends MedicineCard = MedicineCard> {
+  items: T[];
   total: number;
 }

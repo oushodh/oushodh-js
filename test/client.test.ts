@@ -5,11 +5,16 @@ import {
   BadRequestError,
   ConnectionError,
   type FetchLike,
+  type Manufacturer,
+  type ManufacturerPage,
+  type Medicine,
   NotFoundError,
   Oushodh,
   OushodhError,
+  type Page,
   PlanError,
   RateLimitError,
+  type SearchResult,
   ServerError,
   TimeoutError,
   VERSION,
@@ -290,13 +295,19 @@ describe("1.1.0 routes", () => {
 
   it("listManufacturers sends its parameters and parses the page", async () => {
     const { calls, fetch } = mock(json({ items: [manufacturer], next: null, total: 1 }));
-    const page = await client(fetch).listManufacturers({ limit: 2, cursor: "c", updatedSince: "2026-11-08T09:30:00Z" });
+    const page = await client(fetch).listManufacturers({
+      limit: 2,
+      cursor: "c",
+      updatedSince: "2026-11-08T09:30:00Z",
+      view: "full",
+    });
 
     expect(calls[0]?.url.pathname).toBe("/v1/manufacturers");
     expect(Object.fromEntries(calls[0]?.url.searchParams ?? [])).toEqual({
       limit: "2",
       cursor: "c",
       updated_since: "2026-11-08T09:30:00Z",
+      view: "full",
     });
     expect(page.items[0]?.about?.reviewed).toBe(false);
     expect(page.items[0]?.names[0]?.role).toBe("name");
@@ -322,6 +333,70 @@ describe("1.1.0 routes", () => {
     expect((await client(fetch, 0).getManufacturer(42)).name).toBe("Square Pharmaceuticals PLC.");
     expect(calls[0]?.url.pathname).toBe("/v1/manufacturers/42");
     await expect(client(fetch, 0).getManufacturer(1)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("short records", () => {
+  const card = {
+    id: "MED-012933",
+    uuid: "01a1ba6f-f4d6-7143-ac84-9376f520eef8",
+    product_name: "Napa 500 mg Tablet",
+    brand: "Napa",
+    strength: "500 mg",
+    dosage_form: "Tablet",
+    generic_name: "Paracetamol",
+    manufacturer: { id: 42, name: "Beximco Pharmaceuticals Ltd." },
+    price: 1.2,
+    price_per: "unit",
+    product_image: null,
+    last_updated: "2026-11-09T15:27:34Z",
+  };
+  const page = { items: [card], next: null, total: 1 };
+
+  it("lists and search give cards, with no value the API did not send", async () => {
+    const { calls, fetch } = mock(json(page), json(page));
+    const list: Page = await client(fetch).listMedicines();
+    const result: SearchResult = await client(fetch).search("napa");
+
+    expect(list.items).toEqual([card]);
+    expect(result.items[0]?.price_per).toBe("unit");
+    expect(result.items[0]?.manufacturer?.dgda_listed).toBeUndefined();
+    expect(result.items[0]?.manufacturer?.medicines).toBeUndefined();
+    expect(calls.some((call) => call.url.searchParams.has("view"))).toBe(false);
+  });
+
+  it("view full is sent and typed as whole records", async () => {
+    const { calls, fetch } = mock(json(page), json(page), json(page), json(page), json(page));
+    const sdk = client(fetch);
+    const list: Page<Medicine> = await sdk.listMedicines({ view: "full", expand: "manufacturer" });
+    const result: SearchResult<Medicine> = await sdk.search("napa", { view: "full", expand: "manufacturer" });
+    const companies: ManufacturerPage<Manufacturer> = await sdk.listManufacturers({ view: "full" });
+    const medicines: AsyncGenerator<Medicine> = sdk.medicines({ view: "full" });
+    const manufacturers: AsyncGenerator<Manufacturer> = sdk.manufacturers({ view: "full" });
+
+    await medicines.next();
+    await manufacturers.next();
+
+    expect([list.total, result.total, companies.total]).toEqual([1, 1, 1]);
+    expect(calls.map((call) => call.url.search)).toEqual([
+      "?view=full&expand=manufacturer",
+      "?q=napa&view=full&expand=manufacturer",
+      "?view=full",
+      "?view=full",
+      "?view=full",
+    ]);
+  });
+
+  it("getMedicine and lookupMedicines send expand", async () => {
+    const { calls, fetch } = mock(json(card), json({ items: [] }));
+
+    await client(fetch).getMedicine("MED-012933", { expand: "manufacturer" });
+    await client(fetch).lookupMedicines(["MED-012933"], { expand: "manufacturer" });
+
+    expect(calls.map((call) => call.url.pathname + call.url.search)).toEqual([
+      "/v1/medicines/MED-012933?expand=manufacturer",
+      "/v1/medicines/lookup?expand=manufacturer",
+    ]);
   });
 });
 

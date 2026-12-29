@@ -10,10 +10,18 @@ export interface ManufacturerAbout {
   reviewed: boolean;
 }
 
-export interface Manufacturer {
+/** A manufacturer as lists give it. */
+export interface ManufacturerCard {
   id: number;
   /** The name as the DGDA register spells it. */
   name: string;
+  medicine_type: string | null;
+  /** How many medicines it makes, divisions included. */
+  medicines: number;
+  updated_at: string;
+}
+
+export interface Manufacturer extends ManufacturerCard {
   /** Divisions and other spellings linked to this company. */
   names: ManufacturerName[];
   dgda_listed: boolean;
@@ -23,16 +31,18 @@ export interface Manufacturer {
   licence_non_bio: string | null;
   licence_valid_until: string | null;
   dgda_status: string | null;
-  medicine_type: string | null;
   website: string | null;
   about: ManufacturerAbout | null;
-  /** How many medicines it makes, divisions included. */
-  medicines: number;
-  updated_at: string;
 }
 
-export interface ManufacturerPage {
-  items: Manufacturer[];
+/** A medicine's manufacturer: its `id` and `name`, and every other field only with `expand: "manufacturer"`. */
+export interface MedicineManufacturer extends Partial<Omit<Manufacturer, "id" | "name">> {
+  id: number;
+  name: string;
+}
+
+export interface ManufacturerPage<T extends ManufacturerCard = ManufacturerCard> {
+  items: T[];
   next: string | null;
   total: number;
 }
