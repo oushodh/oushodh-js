@@ -1,34 +1,39 @@
-import type { Manufacturer } from "./manufacturer.js";
+import type { MedicineManufacturer } from "./manufacturer.js";
 import type { Monograph } from "./monograph.js";
 import type { Prices, UnitPrice } from "./prices.js";
 
 export type MedicineType = "allopathic" | "homoeopathic" | "herbal" | "ayurvedic" | "unani";
 
-export interface Medicine {
+/** A medicine as lists and name search give it. */
+export interface MedicineCard {
   id: string;
   uuid: string;
+  product_name: string;
   brand: string;
+  strength: string | null;
+  dosage_form: string | null;
+  generic_name: string | null;
+  /** The manufacturer, or `null` when the medicine has none. */
+  manufacturer: MedicineManufacturer | null;
+  /** MRP in BDT of what `price_per` names. Both are `null` when the medicine has a price for each size. */
+  price: number | null;
+  price_per: string | null;
+  product_image: string | null;
+  last_updated: string;
+}
+
+export interface Medicine extends MedicineCard {
   /** The brand to show people, such as `Priga` for the brand `Priga 25 Capsule`. Never `null`: it is `brand` when nothing changed. */
   display_brand: string;
   category: string | null;
-  product_name: string;
-  product_image: string | null;
   images: string[];
   unit: string | null;
   size: string | null;
-  price: number | null;
-  price_per: string | null;
   price_source: string | null;
   unit_prices: UnitPrice[];
   prices: Prices;
   description_en: string | null;
   description_bn: string | null;
-  dosage_form: string | null;
-  strength: string | null;
-  generic_name: string | null;
-  /** The manufacturer, or `null` when the medicine has none. Only `id` and `name` are sent; `getManufacturer(id)` returns the rest. */
-  manufacturer: Manufacturer | null;
-  last_updated: string;
   dgda_listed: boolean;
   medicine_type: MedicineType | null;
 }

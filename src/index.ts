@@ -3,8 +3,10 @@ export type {
   FetchLike,
   ListManufacturersParams,
   ListMedicinesParams,
+  MedicineParams,
   OushodhOptions,
   SearchParams,
+  View,
 } from "./client.js";
 export { Oushodh, VERSION } from "./client.js";
 export type { ErrorCode } from "./errors/index.js";
@@ -24,10 +26,13 @@ export type {
   LookupResult,
   Manufacturer,
   ManufacturerAbout,
+  ManufacturerCard,
   ManufacturerName,
   ManufacturerPage,
   Medicine,
+  MedicineCard,
   MedicineDetail,
+  MedicineManufacturer,
   MedicineType,
   Meta,
   Monograph,
